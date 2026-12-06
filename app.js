@@ -59,7 +59,7 @@ const fmtDate = s => { const [y, m, d] = s.split('-').map(Number); return `${d}.
 const days = n => n === 1 ? 'den' : n >= 2 && n <= 4 ? 'dny' : 'dní';
 const plural = (n, one, few, many) => n === 1 ? one : n >= 2 && n <= 4 ? few : many;
 
-let state = { trees: [], tasks: [], demo: false };
+let state = { trees: [], tasks: [], finds: [], demo: false };
 
 /* ---------- Úložiště ---------- */
 const store = {
@@ -87,6 +87,8 @@ const store = {
     try { this.db.transaction('kv', 'readwrite').objectStore('kv').put(state, 'state'); } catch (e) { this.ok = false; }
   },
 };
+const normState = s => ({ trees: s.trees, tasks: s.tasks, demo: !!s.demo,
+  finds: (Array.isArray(s.finds) ? s.finds : []).map(f => ({ ...f, photos: Array.isArray(f.photos) ? f.photos : [] })) });
 function commit(msg) { store.save(); render(); if (msg) toast(msg); }
 
 /* ---------- Ukázková data ---------- */
@@ -111,7 +113,13 @@ function demoState() {
     { title: 'Strukturální střih', due: ym(4), scope: { type: 'tree', value: t[1].id }, note: '' },
   ].map(x => ({ id: uid(), done: false, doneAt: null, logId: null, ...x }));
   tasks.push({ id: uid(), title: 'Vyčistit staré jehličí', due: iso(addDays(-20)), scope: { type: 'species', value: 'Borovice lesní' }, note: '', done: true, doneAt: iso(addDays(-22)), logId: null });
-  return { trees: t, tasks, demo: true };
+  const finds = [
+    { name: 'Borovice na skalní hraně', species: 'Borovice lesní', status: 'prep', lat: 49.5632, lng: 15.9412, date: '2025-10-12', trunk: 'průměr asi 8 cm, výrazný pohyb', permission: 'yes', pickup: 'jaro 2027', notes: 'Na jaře podkopat kořeny z jedné strany, za rok vyzvednout s balem.' },
+    { name: 'Habr u staré meze', species: 'Habr obecný', status: 'seen', lat: 49.7108, lng: 16.265, date: '2026-04-03', trunk: 'okousaný zvěří, hustý spodek', permission: 'asked', pickup: 'březen 2027', notes: 'Domluvit souhlas vlastníka pozemku.' },
+    { name: 'Modřín v lomu', species: 'Modřín opadavý', status: 'seen', lat: 50.0871, lng: 17.1933, date: '2026-06-21', trunk: '', permission: '', pickup: '', notes: 'Roste v puklině, kořeny mělko. Ověřit, jestli půjde vyjmout s balem.' },
+    { name: 'Borovice č. 1', species: 'Borovice lesní', status: 'dug', lat: 50.1342, lng: 17.0981, date: '2017-09-30', trunk: 'tenký literátský kmen', permission: 'yes', pickup: 'duben 2018', notes: 'Vyzvednuto, dnes ve sbírce.' },
+  ].map(x => ({ id: uid(), treeId: null, photos: [], ...x }));
+  return { trees: t, tasks, finds, demo: true };
 }
 
 /* ---------- Pomocné funkce pro úkoly ---------- */
@@ -235,6 +243,7 @@ const ICON = {
   tree: ico('<path d="M12 17v-5M7 17h10l-1 3H8zM12 12c-4 0-7-1.500-7-4.500S8 3 12 3s7 1.500 7 4.500S16 12 12 12z"/>'),
   list: ico('<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 5.500l1 1 1.500-2M4 11.500l1 1 1.500-2M4 17.500l1 1 1.500-2"/>'),
   map: ico('<path d="M12 21s6-5.500 6-10.500a6 6 0 0 0-12 0C6 15.500 12 21 12 21z"/><circle cx="12" cy="10.500" r="2"/>'),
+  locate: ico('<circle cx="12" cy="12" r="6.500"/><circle cx="12" cy="12" r="2"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3"/>'),
 };
 /* Znak Bonsai deníku: kruh s bonsají v misce. Barvy řídí --mark-bg a --mark-fg, na tmavém pásu se obrací. */
 const SEAL = `<svg class="seal" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="var(--mark-bg)"/><g fill="var(--mark-fg)"><path d="M34 76C42 68 50 63 51 57 52 51 49 48 49.500 44 49.500 38 51 33 54 26H57.500C55.500 32 58.500 38 58.500 44 58.500 49 65.500 52 65.500 57.500 65.500 64 58 69 60 76Z"/><ellipse cx="38" cy="24" rx="9" ry="4.500"/><ellipse cx="47" cy="18.500" rx="10" ry="6"/><ellipse cx="58" cy="17.500" rx="9" ry="5"/><ellipse cx="68" cy="21.500" rx="9" ry="4.500"/><ellipse cx="53" cy="24.500" rx="24" ry="4"/><ellipse cx="14" cy="44" rx="7" ry="4.500"/><ellipse cx="23" cy="38.500" rx="10" ry="6"/><ellipse cx="35" cy="36" rx="10" ry="6"/><ellipse cx="46" cy="39" rx="9" ry="5"/><ellipse cx="33" cy="44.500" rx="25" ry="4.500"/><ellipse cx="71" cy="56" rx="6" ry="3.500"/><ellipse cx="79" cy="51.500" rx="8" ry="5"/><ellipse cx="87.500" cy="55" rx="6.500" ry="4"/><ellipse cx="80" cy="57" rx="13.500" ry="3.500"/><path d="M20 75H90Q91 75 90.300 76.200L84 84Q83.300 85 82 85H28Q26.700 85 26 84L19.700 76.200Q19 75 20 75ZM29 85H35V88H29ZM72 85H78V88H72Z"/></g><rect x="22" y="77.400" width="66" height=".8" fill="var(--mark-bg)"/></svg>`;
@@ -254,11 +263,12 @@ function render() {
   const link = (v, label, extra = '') => `<a href="#${v}" ${cur(v)}>${label}${extra}</a>`;
   $('#app').innerHTML = `<header class="top"><div class="top-in gut">
       <a class="brand" href="#prehled" aria-label="Bonsai deník, přehled">${SEAL}${r.view === 'prehled' ? '' : `<span>${WORDMARK}</span>`}</a>
-      <nav class="links" aria-label="Hlavní navigace">${link('prehled', ICON.home + '<span>Přehled</span>')}${link('ukoly', ICON.list + '<span>Úkoly</span>')}${link('sbirka', ICON.tree + '<span>Moje sbírka</span>')}${link('yamadori', ICON.map + '<span>Yamadori</span>', '<span class="soon-tag">ve vývoji</span>')}</nav>
+      <nav class="links" aria-label="Hlavní navigace">${link('prehled', ICON.home + '<span>Přehled</span>')}${link('ukoly', ICON.list + '<span>Úkoly</span>')}${link('sbirka', ICON.tree + '<span>Moje sbírka</span>')}${link('yamadori', ICON.map + '<span>Yamadori</span>')}</nav>
       <span class="util-wrap">${cloud.user ? '<button class="sync" id="sync" data-act="retry-sync"></button>' : ''}<button class="util" data-act="settings">${cloud.user ? 'Účet a záloha' : 'Záloha a data'}</button></span></div></header>
     <main class="gut"><div class="wrap ${r.view === 'prehled' ? 'dash' : ''}">${body}</div></main>
     <nav class="tabs" aria-label="Hlavní navigace">${link('prehled', ICON.home + '<span>Přehled</span>')}${link('ukoly', ICON.list + '<span>Úkoly</span>')}${link('sbirka', ICON.tree + '<span>Sbírka</span>')}${link('yamadori', ICON.map + '<span>Yamadori</span>')}</nav>`;
   paintSync();
+  if (r.view === 'yamadori') mountMap();
 }
 const strips = () => (pendingLocal ? `<div class="note-strip strip-wrap"><span>V tomto prohlížeči je uložený deník z dřívějška (${pendingLocal.trees.length} ${plural(pendingLocal.trees.length, 'strom', 'stromy', 'stromů')}, ${pendingLocal.tasks.length} ${plural(pendingLocal.tasks.length, 'úkol', 'úkoly', 'úkolů')}). Chcete ho přenést do účtu?</span><span class="btns"><button class="btn small primary" data-act="adopt-local">Přenést do účtu</button><button class="btn small quiet" data-act="skip-local">Nepřenášet</button></span></div>` : '') +
   (store.ok || cloud.user ? '' : '<div class="note-strip warn strip-wrap" role="alert"><span>Tento prohlížeč nepovolil ukládání. Změny vydrží jen do zavření stránky, proto si stáhněte zálohu.</span><button class="btn small quiet" data-act="settings">Záloha a data</button></div>') +
@@ -425,35 +435,214 @@ function viewTasks() {
       ${filtered ? '<button class="btn small" data-act="tf-reset">Zrušit filtry</button>' : ''}</div>`}`;
 }
 
-function contours() {
-  let out = '';
-  for (const [cx, cy, c] of [[170, 150, 1], [470, 210, 2.200], [690, 70, 4]]) for (let k = 1; k <= 8; k++) {
-    let d = '';
-    for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI * 2, r = k * 27 * (1 + .13 * Math.sin(3 * a + c + k * .3) + .08 * Math.cos(5 * a + c * 2));
-      d += `${i ? 'L' : 'M'}${(cx + Math.cos(a) * r * 1.250).toFixed(1)} ${(cy + Math.sin(a) * r).toFixed(1)}`; }
-    out += `<path d="${d}Z" stroke-width="${k % 4 === 0 ? 1.600 : .8}"/>`;
-  }
-  const mark = (x, y) => `<g transform="translate(${x} ${y})"><circle r="9" fill="var(--paper)" stroke="var(--clay)" stroke-width="1.500"/><path d="M-4 0h8M0-4v8" stroke="var(--clay)" stroke-width="1.500"/></g>`;
-  return `<svg viewBox="0 0 800 340" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><g fill="none" stroke="var(--rule)">${out}</g>
-    <path d="M40 300C180 250 260 300 380 240S560 150 760 170" fill="none" stroke="var(--ink-2)" stroke-width="1.200" stroke-dasharray="1 7" stroke-linecap="round"/>${mark(205, 128)}${mark(486, 196)}${mark(640, 96)}</svg>`;
-}
+/* ---------- Yamadori: soukromá mapa nálezů ---------- */
+/* Klíč Mapy.com je veřejný, smí být v kódu. Funguje jen z domény aplikace (omezení v portálu Mapy.com). Jinde, třeba v náhledu, se použije OpenStreetMap. */
+const MAPY_KEY = 'z2f8-kL7x48IWOtZK9AnlXN6Spj6OUrrkpxXXQn2cf4';
+const MAPY_OK = ['tom161819.github.io', 'localhost'].includes(location.hostname);
+const LAYERS = [['outdoor', 'Turistická'], ['basic', 'Základní'], ['aerial', 'Letecká']];
+const FIND_STATUS = [['seen', 'Vyhlédnuto'], ['prep', 'Připravuji'], ['dug', 'Vyzvednuto'], ['gone', 'Zrušeno']];
+const FIND_NAME = Object.fromEntries(FIND_STATUS);
+const PERMISSION = [['', 'Nezjišťováno'], ['asked', 'Požádáno, čekám na odpověď'], ['yes', 'Vlastník souhlasí'], ['no', 'Vlastník nesouhlasí']];
+const PERM_NAME = Object.fromEntries(PERMISSION);
+/* Stav nálezu se pozná i bez barvy: kroužek, půlka, fajfka, křížek. */
+const GLYPH = {
+  seen: '<circle cx="12" cy="12" r="4.200" fill="none" stroke="currentColor" stroke-width="2.200"/>',
+  prep: '<circle cx="12" cy="12" r="4.800" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.200a4.800 4.800 0 0 1 0 9.600z" fill="currentColor"/>',
+  dug: '<path d="M7.600 12.400l3 3 5.800-6.800" fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round"/>',
+  gone: '<path d="M8.600 8.600l6.800 6.800M15.400 8.600l-6.800 6.800" stroke="currentColor" stroke-width="2.400" stroke-linecap="round"/>',
+};
+const stIcon = s => `<svg class="st-ico st-${s}" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="10.800" fill="var(--card)" stroke="currentColor" stroke-width="1.600"/>${GLYPH[s]}</svg>`;
+const coordText = f => `${Math.abs(f.lat).toFixed(5)} ${f.lat >= 0 ? 'N' : 'S'} · ${Math.abs(f.lng).toFixed(5)} ${f.lng >= 0 ? 'E' : 'W'}`;
+const findById = id => state.finds.find(f => f.id === id);
+const findCover = f => [...f.photos].sort((a, b) => b.date.localeCompare(a.date))[0] || null;
+const savedGet = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } };
+const savedSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* jen pohodlí */ } };
+
+let yam = { map: null, el: null, base: null, pins: null, me: null, markers: new Map(), mode: '', moveId: null, sel: null, status: '', layer: savedGet('bonsai-map-layer', 'outdoor') };
+
 function viewYamadori() {
-  const finds = [
-    ['Borovice na skalní hraně', 'Borovice lesní', '49.5632 N · 15.9412 E', 'Kmen asi 8 cm, výrazný pohyb. Na jaře podkopat kořeny z jedné strany.', 'jaro 2028'],
-    ['Habr u staré meze', 'Habr obecný', '49.7108 N · 16.2650 E', 'Okousaný zvěří, hustý spodek. Domluvit souhlas vlastníka pozemku.', 'březen 2027'],
-    ['Modřín v lomu', 'Modřín opadavý', '50.0871 N · 17.1933 E', 'Roste v puklině, kořeny mělko. Ověřit, jestli půjde vyjmout s balem.', 'zatím neurčeno'],
-  ];
-  return `<header class="page-head"><div><p class="eyebrow">Terénní zápisník</p><h1>Yamadori</h1></div><span class="stamp">ve vývoji</span></header>
-    <div class="field-map">${contours()}<div class="msg"><h2>Mapa je ve vývoji</h2>
-      <p>Tady bude mapa vašich soukromých bodů nálezů: stromy vyhlédnuté v přírodě, které čekají na vyzvednutí. Body uvidíte jen vy.</p></div></div>
-    <section><div class="sec-head"><h2>Jak bude vypadat zápis nálezu</h2><span class="side">ukázka, ne vaše data</span></div>
-      <div class="finds">${finds.map(([name, sp, co, note, pick], i) => `<article class="find"><span class="plate">${illustration({ id: 'yama' + i, name, species: sp })}</span>
-        <div><p class="eyebrow">${sp}</p><h3>${name}</h3></div><p class="coord">${co}</p><p class="hand">${note}</p>
-        <div class="pick"><span>Vyzvednutí</span><span>${pick}</span></div></article>`).join('')}</div></section>
-    <section><div class="sec-head"><h2>Co se chystá</h2></div>
-      <ol class="plan-list"><li>Mapa (Mapy.cz nebo Google Maps) s body nálezů, které přidáte kliknutím nebo z aktuální polohy v terénu.</li>
-        <li>U každého bodu fotografie, druh stromu a upravitelné poznámky.</li><li>Termín vyzvednutí, který se propíše mezi úkoly v diáři.</li>
-        <li>Po vyzvednutí převod bodu na stránku stromu ve sbírce.</li></ol></section>`;
+  const fs = state.finds, count = s => fs.filter(f => f.status === s).length;
+  const noDb = !!cloud.user && !cloud.finds;
+  const list = fs.filter(f => !yam.status || f.status === yam.status)
+    .sort((a, b) => (b.date || '').localeCompare(a.date || '') || a.name.localeCompare(b.name, 'cs'));
+  const chip = (v, label, n) => `<button class="chipbtn" data-act="find-filter" data-v="${v}" aria-pressed="${yam.status === v}" ${n || v === yam.status ? '' : 'disabled'}>${v ? stIcon(v) : ''}${label} <span class="num">${n}</span></button>`;
+  return `<header class="page-head"><div><p class="eyebrow">Terénní zápisník · body vidíte jen vy</p><h1>Yamadori</h1></div>
+      <div class="btns"><button class="btn primary" data-act="find-add" ${noDb ? 'disabled' : ''}><span class="plus">+</span> Přidat nález</button>
+        <button class="btn" data-act="find-here" ${noDb ? 'disabled' : ''}>${ICON.locate}Na mé poloze</button></div></header>
+    ${noDb ? '<div class="note-strip warn"><span>Nálezy zatím nejde ukládat: v databázi chybí tabulka. Spusťte jednou v Supabase skript <code>supabase/004_finds.sql</code> a stránku obnovte.</span></div>' : ''}
+    <div class="yama">
+      <div class="map-col">
+        ${MAPY_OK ? `<div class="tabrow map-layers" role="group" aria-label="Podklad mapy">${LAYERS.map(([v, l]) => `<button class="tabbtn" data-act="map-layer" data-v="${v}" aria-pressed="${yam.layer === v}">${l}</button>`).join('')}</div>` : ''}
+        <div class="map-wrap ${yam.mode ? 'picking' : ''}"><div id="mapslot" class="mapslot"></div>
+          <div class="map-hint" id="map-hint" role="status" ${yam.mode ? '' : 'hidden'}><span id="map-hint-text">${hintText()}</span><button class="btn small" data-act="find-mode-off">Zrušit</button></div></div>
+      </div>
+      <aside class="find-col" aria-label="Seznam nálezů">
+        <div class="sec-head"><h2>Nálezy</h2><span class="side">${fs.length} ${plural(fs.length, 'bod', 'body', 'bodů')}</span></div>
+        ${fs.length ? `<div class="chips">${chip('', 'Vše', fs.length)}${FIND_STATUS.map(([v, l]) => chip(v, l, count(v))).join('')}</div>` : ''}
+        ${list.length ? `<ul class="flist">${list.map(findRow).join('')}</ul>`
+          : `<div class="blank"><strong>Zatím žádný nález.</strong><span>Klepněte na Přidat nález a pak do mapy na místo, kde strom roste. V terénu použijte Na mé poloze.</span></div>`}
+      </aside>
+    </div>`;
+}
+function findRow(f) {
+  const c = findCover(f);
+  return `<li><button class="frow ${yam.sel === f.id ? 'on' : ''}" data-act="find-pick" data-id="${f.id}">${stIcon(f.status)}
+    <span class="fr-txt"><strong>${esc(f.name)}</strong><span>${esc(f.species || 'Druh neurčen')}</span><span class="fr-meta">${FIND_NAME[f.status]}${f.date ? ' · ' + fmtDate(f.date) : ''}</span></span>
+    ${c && c.data ? `<img src="${esc(c.data)}" alt="" loading="lazy">` : ''}</button></li>`;
+}
+const hintText = () => yam.mode === 'move' ? `Klepněte do mapy na nové místo bodu „${esc((findById(yam.moveId) || {}).name || '')}“.` : 'Klepněte do mapy na místo, kde strom roste.';
+function setMode(mode, id = null) {
+  yam.mode = mode; yam.moveId = id;
+  const w = $('.map-wrap'), h = $('#map-hint');
+  if (w) w.classList.toggle('picking', !!mode);
+  if (h) { h.hidden = !mode; $('#map-hint-text').innerHTML = hintText(); }
+}
+
+function baseLayer(id) {
+  if (!MAPY_OK) return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' });
+  const hi = window.devicePixelRatio > 1 && id !== 'aerial';
+  return L.tileLayer(`https://api.mapy.com/v1/maptiles/${id}/${hi ? '256@2x' : '256'}/{z}/{x}/{y}?apikey=${MAPY_KEY}`, {
+    minZoom: 0, maxZoom: 19, attribution: '<a href="https://api.mapy.com/copyright" target="_blank" rel="noopener">&copy; Seznam.cz a.s. a další</a>' });
+}
+function setLayer(id) {
+  if (MAPY_OK && !LAYERS.some(l => l[0] === id)) id = 'outdoor';
+  if (yam.base) yam.map.removeLayer(yam.base);
+  yam.layer = id; yam.base = baseLayer(id).addTo(yam.map); savedSet('bonsai-map-layer', id);
+  document.querySelectorAll('[data-act="map-layer"]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === id)));
+}
+function pinIcon(s, sel) {
+  const w = sel ? 38 : 30, h = sel ? 50 : 40;
+  return L.divIcon({ className: `pin st-${s}${sel ? ' sel' : ''}`, iconSize: [w, h], iconAnchor: [w / 2, h], popupAnchor: [0, -h + 4],
+    html: `<svg viewBox="0 0 32 42" width="${w}" height="${h}" aria-hidden="true"><path d="M16 40.500S3.500 25.500 3.500 15.500a12.500 12.500 0 0 1 25 0C28.500 25.500 16 40.500 16 40.500z" fill="currentColor" stroke="var(--card)" stroke-width="2"/><circle cx="16" cy="15.500" r="8.600" fill="var(--card)"/><g transform="translate(4 3.500)">${GLYPH[s]}</g></svg>` });
+}
+function popupHtml(f) {
+  const c = findCover(f);
+  return `<div class="fpop">${c && c.data ? `<img src="${esc(c.data)}" alt="">` : ''}<p class="fp-st">${stIcon(f.status)}${FIND_NAME[f.status]}</p>
+    <strong>${esc(f.name)}</strong><span>${esc(f.species || 'Druh neurčen')}</span><button class="btn small primary" data-act="find-open" data-id="${f.id}">Otevřít kartu</button></div>`;
+}
+function mountMap() {
+  const slot = $('#mapslot'); if (!slot) return;
+  if (!window.L) { slot.innerHTML = '<div class="blank map-off"><strong>Mapu se nepodařilo načíst.</strong><span>Zkontrolujte připojení k internetu a stránku obnovte. Seznam nálezů funguje i bez mapy.</span></div>'; return; }
+  if (yam.map) { slot.append(yam.el); yam.map.invalidateSize(); return drawPins(); }
+  yam.el = document.createElement('div'); yam.el.className = 'ymap'; slot.append(yam.el);
+  yam.map = L.map(yam.el, { worldCopyJump: true });
+  yam.map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
+  if (MAPY_OK) {
+    const logo = L.control({ position: 'bottomleft' });
+    logo.onAdd = () => { const a = L.DomUtil.create('a', 'mapy-logo'); a.href = 'https://mapy.com/'; a.target = '_blank'; a.rel = 'noopener'; a.innerHTML = '<img src="https://api.mapy.com/img/api/logo.svg" alt="Mapy.com">'; L.DomEvent.disableClickPropagation(a); return a; };
+    logo.addTo(yam.map);
+  }
+  yam.pins = L.layerGroup().addTo(yam.map);
+  setLayer(yam.layer);
+  let v = null; try { v = JSON.parse(savedGet('bonsai-map-view', 'null')); } catch (e) { v = null; }
+  if (state.finds.length && !v) yam.map.fitBounds(L.latLngBounds(state.finds.map(f => [f.lat, f.lng])).pad(.3), { maxZoom: 13 });
+  else if (v && Number.isFinite(v.lat)) yam.map.setView([v.lat, v.lng], v.z);
+  else yam.map.setView([49.8, 15.5], 7);
+  yam.map.on('moveend', () => { const c = yam.map.getCenter(); savedSet('bonsai-map-view', JSON.stringify({ lat: c.lat, lng: c.lng, z: yam.map.getZoom() })); });
+  yam.map.on('click', e => mapClick(e.latlng));
+  drawPins();
+}
+function drawPins() {
+  yam.pins.clearLayers(); yam.markers.clear();
+  for (const f of state.finds) {
+    if (yam.status && f.status !== yam.status) continue;
+    const m = L.marker([f.lat, f.lng], { icon: pinIcon(f.status, f.id === yam.sel), title: f.name, alt: `${f.name}, ${FIND_NAME[f.status]}`, zIndexOffset: f.id === yam.sel ? 1000 : 0, riseOnHover: true });
+    m.bindPopup(() => popupHtml(f), { autoPanPadding: [24, 24], maxWidth: 240 });
+    m.on('click', () => markSel(f.id));
+    m.addTo(yam.pins); yam.markers.set(f.id, m);
+  }
+}
+function markSel(id) {
+  const prev = yam.sel; yam.sel = id;
+  for (const k of [prev, id]) {
+    const m = k && yam.markers.get(k), f = k && findById(k);
+    if (m && f) { m.setIcon(pinIcon(f.status, k === id)); m.setZIndexOffset(k === id ? 1000 : 0); }
+  }
+  document.querySelectorAll('.frow').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+}
+function focusFind(id) {
+  const f = findById(id), m = yam.markers.get(id); if (!f) return;
+  markSel(id);
+  if (!yam.map || !m) return findCard(f);
+  if (matchMedia('(max-width: 900px)').matches) $('.map-wrap').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  yam.map.once('moveend', () => m.openPopup());
+  yam.map.flyTo([f.lat, f.lng], Math.max(yam.map.getZoom(), 15), { duration: .8 });
+}
+function mapClick(ll) {
+  if (!yam.mode) return;
+  const lat = +ll.lat.toFixed(6), lng = +L.Util.wrapNum(ll.lng, [-180, 180], true).toFixed(6);
+  if (yam.mode === 'move') {
+    const f = findById(yam.moveId); setMode('');
+    if (f) { f.lat = lat; f.lng = lng; yam.sel = f.id; commit('Bod nálezu přesunut'); }
+    return;
+  }
+  setMode(''); findDialog(null, { lat, lng });
+}
+function showMe(lat, lng, acc) {
+  if (!yam.map) return;
+  if (yam.me) yam.map.removeLayer(yam.me);
+  yam.me = L.layerGroup([L.circle([lat, lng], { radius: acc, color: '#2B6FD6', weight: 1, fillOpacity: .12, interactive: false }), L.circleMarker([lat, lng], { radius: 7, color: '#fff', weight: 2.500, fillColor: '#2B6FD6', fillOpacity: 1, interactive: false })]).addTo(yam.map);
+  yam.map.setView([lat, lng], Math.max(yam.map.getZoom(), 16));
+}
+
+function findDialog(f, at) {
+  const v = f || { name: '', species: '', status: 'seen', date: iso(today()), trunk: '', permission: '', pickup: '', notes: '', lat: at.lat, lng: at.lng };
+  const tx = (id, label, val, extra = '') => F('fd-' + id, label, `<input type="text" id="fd-${id}" maxlength="80" value="${esc(val)}" autocomplete="off" ${extra}>`);
+  const sel = (id, label, list, cur) => F('fd-' + id, label, `<select id="fd-${id}">${list.map(([k, l]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${l}</option>`).join('')}</select>`);
+  openDialog(`<form class="dlg" novalidate>${head(f ? 'Upravit nález' : 'Nový nález')}
+    <div class="row2">${tx('name', 'Název', v.name, 'placeholder="např. Borovice na skalní hraně"')}${tx('species', 'Druh', v.species, 'list="fd-species-list" placeholder="např. Borovice lesní"')}</div>
+    <datalist id="fd-species-list">${[...new Set([...speciesInUse(), ...SPECIES])].map(s => `<option value="${esc(s)}">`).join('')}</datalist>
+    <div class="row2">${sel('status', 'Stav', FIND_STATUS, v.status)}${F('fd-date', 'Datum nálezu', `<input type="date" id="fd-date" value="${esc(v.date)}">`)}</div>
+    <div class="row2">${tx('trunk', 'Kmen', v.trunk, 'placeholder="např. průměr 8 cm, výška 60 cm"')}${tx('pickup', 'Plánované vyzvednutí', v.pickup, 'placeholder="např. jaro 2027"')}</div>
+    ${sel('perm', 'Souhlas vlastníka pozemku', PERMISSION, v.permission)}
+    <fieldset class="coords"><legend>Poloha</legend><div class="row2">${F('fd-lat', 'Zeměpisná šířka', `<input type="number" id="fd-lat" step="any" inputmode="decimal" value="${v.lat}">`)}${F('fd-lng', 'Zeměpisná délka', `<input type="number" id="fd-lng" step="any" inputmode="decimal" value="${v.lng}">`)}</div>
+      ${at && at.acc ? `<p class="help">Poloha z telefonu, přesnost asi ${at.acc} m. Bod jde později přesunout na kartě nálezu.</p>` : ''}</fieldset>
+    ${f ? '' : F('fd-photos', 'Fotografie (nepovinné)', '<input type="file" id="fd-photos" accept="image/*" multiple>')}
+    ${F('fd-notes', 'Poznámky z terénu', `<textarea id="fd-notes" maxlength="2000" placeholder="přístup, terén, kořeny, co udělat před vyzvednutím">${esc(v.notes)}</textarea>`)}
+    <div class="dlg-foot">${f ? `<button type="button" class="btn danger left" data-act="find-del" data-id="${f.id}">Smazat nález</button>` : ''}
+      <button type="button" class="btn quiet" data-act="${f ? 'find-open' : 'close'}" ${f ? `data-id="${f.id}"` : ''}>Zrušit</button><button class="btn primary">${f ? 'Uložit nález' : 'Přidat na mapu'}</button></div></form>`, {
+    async onSubmit() {
+      const g = id => $('#fd-' + id).value.trim();
+      const data = { name: g('name'), species: g('species'), status: g('status'), date: g('date'), trunk: g('trunk'), pickup: g('pickup'), permission: g('perm'), notes: g('notes'), lat: Number(g('lat')), lng: Number(g('lng')) };
+      if (!data.name) return fail('fd-name', 'Dejte nálezu název, podle kterého ho na mapě poznáte.');
+      if (!g('lat') || !(data.lat >= -90 && data.lat <= 90)) return fail('fd-lat', 'Zeměpisná šířka musí být číslo od -90 do 90.');
+      if (!g('lng') || !(data.lng >= -180 && data.lng <= 180)) return fail('fd-lng', 'Zeměpisná délka musí být číslo od -180 do 180.');
+      data.lat = +data.lat.toFixed(6); data.lng = +data.lng.toFixed(6);
+      if (f) { Object.assign(f, data); yam.sel = f.id; commit('Nález uložen'); return findCard(f); }
+      const nf = { id: uid(), treeId: null, photos: [], ...data }, files = [...$('#fd-photos').files];
+      for (const file of files) {
+        try { nf.photos.push({ id: uid(), data: await fileToDataURL(file), date: data.date || iso(today()), caption: '' }); }
+        catch (e) { return fail('fd-photos', 'Některý soubor se nepodařilo načíst jako obrázek. Zkuste JPG nebo PNG.'); }
+      }
+      closeDialog(); state.finds.push(nf); yam.sel = nf.id;
+      if (yam.status && yam.status !== nf.status) yam.status = '';
+      commit('Nález přidán na mapu');
+      const m = yam.markers.get(nf.id); if (m) m.openPopup();
+    },
+  });
+}
+function findCard(f) {
+  const ph = [...f.photos].sort((a, b) => b.date.localeCompare(a.date));
+  const fact = (k, val) => val ? `<div><dt>${k}</dt><dd>${val}</dd></div>` : '';
+  const mapy = `https://mapy.com/fnc/v1/route?mapset=outdoor&end=${f.lng},${f.lat}&routeType=car_fast`;
+  const gmaps = `https://www.google.com/maps/dir/?api=1&destination=${f.lat},${f.lng}`;
+  openDialog(`<div class="dlg fcard">${head(esc(f.name))}
+    <p class="fc-meta">${stIcon(f.status)}<span>${FIND_NAME[f.status]}</span><span class="muted">· ${esc(f.species || 'Druh neurčen')}</span></p>
+    <div class="fc-photos">${ph.map(p => `<button class="fc-ph" data-act="find-photo" data-id="${f.id}" data-photo="${p.id}" aria-label="Fotografie z ${fmtDate(p.date)}"><img src="${esc(p.data)}" alt="" loading="lazy"></button>`).join('')}
+      <button class="fc-add" data-act="find-pick-photos"><span class="plus">+</span>Přidat fotky</button>
+      <input type="file" id="find-photo-input" accept="image/*" multiple hidden data-change="find-add-photos" data-id="${f.id}"></div>
+    <dl class="facts">${fact('Nalezeno', f.date && fmtDate(f.date))}${fact('Poloha', `<span class="num">${coordText(f)}</span>`)}${fact('Kmen', esc(f.trunk))}
+      ${fact('Vlastník', PERM_NAME[f.permission || ''])}${fact('Vyzvednutí', esc(f.pickup))}</dl>
+    ${f.notes ? `<p class="notes">${esc(f.notes)}</p>` : ''}
+    <div class="fc-nav"><span class="eyebrow">Navigovat</span><a class="btn small" href="${mapy}" target="_blank" rel="noopener">Mapy.com</a><a class="btn small" href="${gmaps}" target="_blank" rel="noopener">Google Mapy</a></div>
+    <div class="dlg-foot"><button class="btn quiet left" data-act="find-show" data-id="${f.id}">Ukázat na mapě</button><button class="btn quiet" data-act="find-move" data-id="${f.id}">Přesunout bod</button>
+      <button class="btn primary" data-act="find-edit" data-id="${f.id}">Upravit</button></div></div>`, { wide: true });
+}
+function findPhotoDialog(f, pid) {
+  const p = f.photos.find(x => x.id === pid); if (!p) return findCard(f);
+  openDialog(`<div class="dlg">${head(esc(f.name))}<img class="fph-big" src="${esc(p.data)}" alt="Fotografie nálezu ${esc(f.name)} z ${fmtDate(p.date)}">
+    <p class="muted">${fmtDate(p.date)}${p.caption ? ' · ' + esc(p.caption) : ''}</p>
+    <div class="dlg-foot"><button class="btn danger left" data-act="find-del-photo" data-id="${f.id}" data-photo="${p.id}">Smazat fotku</button><button class="btn primary" data-act="find-open" data-id="${f.id}">Zpět na kartu</button></div></div>`, { wide: true });
 }
 
 /* ---------- Dialogy ---------- */
@@ -692,14 +881,16 @@ function reid(s) {
     photos: (t.photos || []).filter(p => String(p.data).startsWith('data:')).map(p => ({ ...p, id: n(p.id), path: undefined })),
     log: (t.log || []).map(l => ({ ...l, id: n(l.id) })) }));
   const tasks = s.tasks.map(t => ({ ...t, id: n(t.id), logId: t.logId ? n(t.logId) : null, nextId: t.nextId ? n(t.nextId) : null, scope: t.scope.type === 'tree' ? { type: 'tree', value: n(t.scope.value) } : t.scope }));
-  return { trees, tasks, demo: false };
+  const finds = (s.finds || []).map(f => ({ ...f, id: n(f.id), treeId: null,
+    photos: (f.photos || []).filter(p => String(p.data).startsWith('data:')).map(p => ({ ...p, id: n(p.id), path: undefined })) }));
+  return { trees, tasks, finds, demo: false };
 }
 async function enter() {
   $('#app').innerHTML = '<main class="gate gut"><p class="eyebrow" role="status">Otevírám deník…</p></main>';
   try {
     state = await cloud.load();
     const local = await store.load();
-    pendingLocal = local && !local.demo && Array.isArray(local.trees) && Array.isArray(local.tasks) && (local.trees.length || local.tasks.length) && !state.trees.length && !state.tasks.length
+    pendingLocal = local && !local.demo && Array.isArray(local.trees) && Array.isArray(local.tasks) && (local.trees.length || local.tasks.length || (local.finds || []).length) && !state.trees.length && !state.tasks.length && !state.finds.length
       && !localSkipped() ? local : null;
     render();
   } catch (e) {
@@ -735,6 +926,33 @@ const actions = {
   'adopt-local': () => { state = reid(pendingLocal); pendingLocal = null; commit('Deník se přenáší do účtu'); },
   'skip-local': () => { try { localStorage.setItem('bonsai-skip-local', cloud.user.id); } catch (e) { /* jen pohodlí */ } pendingLocal = null; render(); },
   'pick-photos': () => $('#photo-input').click(),
+  'find-add': () => { if (!yam.map) return toast('Mapa není načtená. Zkontrolujte připojení a stránku obnovte.', true); closeDialog(); setMode(yam.mode === 'add' ? '' : 'add'); },
+  'find-mode-off': () => setMode(''),
+  'find-here': el => {
+    if (!navigator.geolocation) return toast('Tento prohlížeč neumí zjistit polohu. Přidejte nález klepnutím do mapy.', true);
+    setMode(''); el.disabled = true; toast('Zjišťuji polohu…');
+    navigator.geolocation.getCurrentPosition(pos => {
+      el.disabled = false;
+      const { latitude: lat, longitude: lng, accuracy } = pos.coords;
+      showMe(lat, lng, accuracy);
+      findDialog(null, { lat: +lat.toFixed(6), lng: +lng.toFixed(6), acc: Math.round(accuracy) });
+    }, err => {
+      el.disabled = false;
+      toast(err.code === 1 ? 'Přístup k poloze je zakázaný. Povolte ho prohlížeči v nastavení, nebo klepněte do mapy.' : 'Polohu se nepodařilo zjistit. Zkuste to znovu pod širým nebem, nebo klepněte do mapy.', true);
+    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 });
+  },
+  'map-layer': el => setLayer(el.dataset.v),
+  'find-filter': el => { yam.status = el.dataset.v; render(); },
+  'find-pick': el => focusFind(el.dataset.id),
+  'find-open': el => { const f = findById(el.dataset.id); if (f) findCard(f); },
+  'find-edit': el => findDialog(findById(el.dataset.id)),
+  'find-show': el => { closeDialog(); focusFind(el.dataset.id); },
+  'find-move': el => { closeDialog(); const f = findById(el.dataset.id); if (!f || !yam.map) return; markSel(f.id); yam.map.setView([f.lat, f.lng], Math.max(yam.map.getZoom(), 15)); setMode('move', f.id); },
+  'find-del': el => { const f = findById(el.dataset.id); confirmBox('Smazat nález?', `Bod „${esc(f.name)}“ zmizí z mapy i s fotografiemi a poznámkami. Tento krok nejde vrátit.`, 'Smazat nález', () => {
+    state.finds = state.finds.filter(x => x !== f); if (yam.sel === f.id) yam.sel = null; closeDialog(); commit('Nález smazán'); }); },
+  'find-photo': el => findPhotoDialog(findById(el.dataset.id), el.dataset.photo),
+  'find-del-photo': el => { const f = findById(el.dataset.id); f.photos = f.photos.filter(p => p.id !== el.dataset.photo); commit('Fotka smazána'); findCard(f); },
+  'find-pick-photos': () => $('#find-photo-input').click(),
   'pick-import': () => $('#import-input').click(),
   'reset-filter': () => { filter = { q: '', species: '' }; render(); },
   settings: settingsDialog,
@@ -759,13 +977,13 @@ const actions = {
   'pp-copy': () => { const d = $('#pp-date-0').value, s = $('#pp-season-0').value; pendingPhotos.items.forEach((_, i) => { $('#pp-date-' + i).value = d; $('#pp-season-' + i).value = s; clearErr($('#pp-date-' + i)); }); },
   'del-photo': el => { const t = tree(el.dataset.id); t.photos = t.photos.filter(p => p.id !== el.dataset.photo); if (t.coverId === el.dataset.photo) t.coverId = null; closeDialog(); commit('Fotka smazána'); },
   'set-cover': el => { tree(el.dataset.id).coverId = el.dataset.photo; closeDialog(); commit('Titulní fotka nastavena'); },
-  'clear-demo': () => confirmBox('Smazat ukázku?', 'Ukázkové stromy a úkoly zmizí a deník bude prázdný, připravený na vaši sbírku.', 'Smazat ukázku', () => { state = { trees: [], tasks: [], demo: false }; commit('Ukázka smazána'); }),
-  wipe: () => confirmBox('Smazat všechna data?', 'Zmizí všechny stromy, fotografie i úkoly. Tento krok nejde vrátit, proto si nejdřív stáhněte zálohu.', 'Smazat vše', () => { state = { trees: [], tasks: [], demo: false }; commit('Data smazána'); }),
+  'clear-demo': () => confirmBox('Smazat ukázku?', 'Ukázkové stromy a úkoly zmizí a deník bude prázdný, připravený na vaši sbírku.', 'Smazat ukázku', () => { state = { trees: [], tasks: [], finds: [], demo: false }; commit('Ukázka smazána'); }),
+  wipe: () => confirmBox('Smazat všechna data?', 'Zmizí všechny stromy, fotografie i úkoly. Tento krok nejde vrátit, proto si nejdřív stáhněte zálohu.', 'Smazat vše', () => { state = { trees: [], tasks: [], finds: [], demo: false }; commit('Data smazána'); }),
   'load-demo': () => confirmBox('Načíst ukázku?', 'Současný obsah deníku se nahradí ukázkovými stromy a úkoly.', 'Načíst ukázku', () => { state = demoState(); commit('Ukázková data načtena'); }),
   export: async () => {
     const copy = JSON.parse(JSON.stringify(state));
     try {
-      for (const t of copy.trees) for (const p of t.photos) if (p.data && !p.data.startsWith('data:')) {
+      for (const t of [...copy.trees, ...(copy.finds || [])]) for (const p of t.photos) if (p.data && !p.data.startsWith('data:')) {
         const blob = await (await fetch(p.data)).blob();
         p.data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
       }
@@ -803,11 +1021,19 @@ const changes = {
     if (bad) toast(`${bad} ${plural(bad, 'soubor se nepodařilo', 'soubory se nepodařilo', 'souborů se nepodařilo')} načíst jako obrázek, ostatní jsou připravené.`, true);
     pendingPhotos = { tree: t.id, items }; newPhotosDialog(t);
   },
+  'find-add-photos': async el => {
+    const f = findById(el.dataset.id), files = [...el.files]; if (!f || !files.length) return;
+    toast('Zpracovávám fotografie…'); let bad = 0, n = 0;
+    for (const file of files) { try { f.photos.push({ id: uid(), data: await fileToDataURL(file), date: iso(today()), caption: '' }); n++; } catch (e) { bad++; } }
+    if (!n) return toast('Soubor se nepodařilo načíst jako obrázek. Zkuste JPG nebo PNG.', true);
+    commit(bad ? `Přidáno ${n}, ${bad} ${plural(bad, 'soubor nešel', 'soubory nešly', 'souborů nešlo')} načíst` : `Přidáno: ${n} ${plural(n, 'fotografie', 'fotografie', 'fotografií')}`);
+    findCard(f);
+  },
   import: async el => {
     try {
       const data = JSON.parse(await el.files[0].text());
       if (!Array.isArray(data.trees) || !Array.isArray(data.tasks)) throw new Error('format');
-      state = cloud.user ? reid(data) : { trees: data.trees, tasks: data.tasks, demo: !!data.demo }; closeDialog(); commit('Záloha obnovena');
+      state = cloud.user ? reid(data) : normState(data); closeDialog(); commit('Záloha obnovena');
     } catch (e) { toast('Tento soubor není záloha Bonsai deníku. Vyberte soubor bonsai-zaloha….json.', true); }
   },
 };
@@ -828,6 +1054,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'gate-form') return gateSubmit(); const d = dlg(); if (d.contains(e.target) && d._submit) d._submit(); });
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && yam.mode && !dlg().open) { e.preventDefault(); return setMode(''); }
   if (!viewer || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.target.matches && e.target.matches('input, select, textarea')) return;
   e.preventDefault(); viewerStep(e.key === 'ArrowLeft' ? -1 : 1);
@@ -837,14 +1064,14 @@ window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); }
 (async function start() {
   if (!cloud.client) {
     const saved = await store.load();
-    if (saved && Array.isArray(saved.trees) && Array.isArray(saved.tasks)) state = saved;
+    if (saved && Array.isArray(saved.trees) && Array.isArray(saved.tasks)) state = normState(saved);
     else { state = demoState(); store.save(); }
     return render();
   }
   cloud.onStatus = (status) => { paintSync(); if (status === 'error') toast('Změny se nepodařilo uložit na server. Zkontrolujte připojení.', true); };
   window.addEventListener('beforeunload', e => { if (cloud.user && cloud.status !== 'saved') e.preventDefault(); });
   cloud.client.auth.onAuthStateChange((event, session) => setTimeout(async () => {
-    if (!session) { cloud.user = null; state = { trees: [], tasks: [], demo: false }; closeDialog(); return renderGate(); }
+    if (!session) { cloud.user = null; state = { trees: [], tasks: [], finds: [], demo: false }; closeDialog(); return renderGate(); }
     const fresh = !cloud.user || cloud.user.id !== session.user.id;
     cloud.user = session.user;
     if (fresh) await enter();

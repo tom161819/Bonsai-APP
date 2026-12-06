@@ -483,3 +483,82 @@ dialog:focus { outline: none; }
   .dash .band .display { font-size: 2.1rem; }
   .dash .lead-text.band > div { width: 100%; }
 }
+
+/* Yamadori: mapa nálezů. Stav bodu nese barva i znak (kroužek, půlka, fajfka, křížek). */
+:root { --st-prep: #93650F; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --st-prep: #DDB15E; } }
+:root[data-theme="dark"] { --st-prep: #DDB15E; }
+.st-ico { flex: none; }
+.st-seen { color: var(--clay); }
+.st-prep { color: var(--st-prep); }
+.st-dug { color: var(--moss); }
+.st-gone { color: var(--ink-2); }
+.yama { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; align-items: start; margin-top: 22px; }
+.map-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.map-layers { align-self: flex-start; }
+.map-wrap { position: relative; isolation: isolate; border: 1px solid var(--ink); }
+.map-wrap.picking { border-color: var(--clay); box-shadow: 0 0 0 2px var(--clay); }
+.map-wrap.picking .leaflet-container { cursor: crosshair; }
+.mapslot, .ymap { height: clamp(420px, calc(100vh - 270px), 820px); }
+.ymap { background: var(--paper-2); }
+.map-off { padding: 24px; }
+.map-hint { position: absolute; z-index: 1000; top: 12px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 24px);
+  padding: 8px 8px 8px 14px; background: var(--card); border: 1px solid var(--clay); box-shadow: 0 6px 18px rgba(0, 0, 0, .18); font-size: .9rem; font-weight: 500; }
+.find-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; position: sticky; top: 16px; max-height: calc(100vh - 32px); overflow: auto; }
+.find-col .sec-head { padding-top: 2px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chipbtn .st-ico { width: 18px; height: 18px; margin-left: -6px; }
+.flist { list-style: none; margin: 0; padding: 0; }
+.flist li { border-bottom: 1px solid var(--rule); }
+.frow { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 8px 10px 6px; border: 0; border-left: 3px solid transparent; background: none; text-align: left; cursor: pointer; }
+.frow:hover { background: var(--paper-2); }
+.frow.on { background: var(--card); border-left-color: var(--ink); }
+.frow:focus-visible { outline-offset: -2px; }
+.fr-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.fr-txt strong { font: 500 1.08rem/1.2 var(--serif); }
+.fr-txt span { font-size: .84rem; color: var(--ink-2); overflow-wrap: anywhere; }
+.fr-txt .fr-meta { font-size: .74rem; letter-spacing: .03em; }
+.frow img { width: 54px; height: 54px; object-fit: cover; flex: none; border: 1px solid var(--rule); }
+.pin { background: none; border: 0; }
+.pin svg { filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .35)); }
+.pin.sel svg { filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .45)); }
+.leaflet-container { font: 400 14px/1.45 var(--sans); background: var(--paper-2); }
+.leaflet-popup-content-wrapper { border-radius: 3px; background: var(--card); color: var(--ink); box-shadow: 0 8px 24px rgba(0, 0, 0, .22); }
+.leaflet-popup-tip { background: var(--card); }
+.leaflet-popup-content { margin: 12px 14px; }
+.leaflet-container a.leaflet-popup-close-button { color: var(--ink-2); width: 30px; height: 30px; font-size: 22px; }
+.leaflet-bar a, .leaflet-bar a:hover { background: var(--card); color: var(--ink); border-bottom-color: var(--rule); }
+.leaflet-bar a:hover { background: var(--paper-2); }
+.leaflet-touch .leaflet-bar a { width: 36px; height: 36px; line-height: 36px; }
+.mapy-logo { display: block; }
+.mapy-logo img { width: 96px; height: auto; }
+.fpop { display: flex; flex-direction: column; gap: 3px; min-width: 180px; }
+.fpop img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; margin-bottom: 6px; }
+.fpop strong { font: 500 1.15rem/1.2 var(--serif); }
+.fpop > span { color: var(--ink-2); font-size: .85rem; }
+.fpop .btn { margin-top: 8px; color: var(--moss-ink); }
+.fp-st { display: flex; align-items: center; gap: 6px; font-size: .7rem; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); }
+.fp-st .st-ico { width: 18px; height: 18px; }
+.fc-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-weight: 500; }
+.fc-photos { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+.fc-ph { flex: none; padding: 0; border: 1px solid var(--rule); background: none; cursor: zoom-in; }
+.fc-ph img { width: 150px; height: 112px; object-fit: cover; }
+.fc-add { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 150px; height: 114px; border: 1px dashed var(--ink-2); background: none; color: var(--ink-2); cursor: pointer; font-size: .85rem; font-weight: 500; }
+.fc-add .plus { font-size: 1.5rem; line-height: 1; }
+.fc-add:hover { background: var(--paper-2); color: var(--ink); }
+.fc-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.fc-nav .eyebrow { margin-right: 4px; }
+.fph-big { width: 100%; max-height: 70vh; object-fit: contain; background: var(--paper-2); }
+fieldset.coords { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+fieldset.coords legend { padding: 0; margin-bottom: 6px; font-size: .72rem; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-2); }
+@media (max-width: 900px) {
+  .yama { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .find-col { position: static; max-height: none; overflow: visible; }
+  .mapslot, .ymap { height: 62vh; min-height: 340px; max-height: 640px; }
+}
+@media (max-width: 760px) {
+  .map-layers { align-self: stretch; }
+  .page-head .btns { width: 100%; }
+  .page-head .btns .btn { flex: 1 1 auto; min-height: 46px; }
+  .map-hint { top: 8px; font-size: .85rem; }
+}
