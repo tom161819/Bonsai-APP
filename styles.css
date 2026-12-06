@@ -562,3 +562,13 @@ fieldset.coords legend { padding: 0; margin-bottom: 6px; font-size: .72rem; font
   .page-head .btns .btn { flex: 1 1 auto; min-height: 46px; }
   .map-hint { top: 8px; font-size: .85rem; }
 }
+.cd-prev { min-height: 1.4em; font-size: .9rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.cd-prev.ok { color: var(--moss); font-weight: 600; }
+.cd-ex { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.cd-ex li { font-size: .8rem; padding: 2px 8px; border: 1px solid var(--rule); border-radius: 2px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.page-head > .btns { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 760px) {
+  .page-head > .btns { gap: 8px; }
+  .page-head > .btns .btn { flex: 1 1 40%; padding-inline: 10px; }
+  .page-head > .btns .btn.primary { flex-basis: 100%; }
+}

@@ -243,6 +243,7 @@ const ICON = {
   tree: ico('<path d="M12 17v-5M7 17h10l-1 3H8zM12 12c-4 0-7-1.500-7-4.500S8 3 12 3s7 1.500 7 4.500S16 12 12 12z"/>'),
   list: ico('<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 5.500l1 1 1.500-2M4 11.500l1 1 1.500-2M4 17.500l1 1 1.500-2"/>'),
   map: ico('<path d="M12 21s6-5.500 6-10.500a6 6 0 0 0-12 0C6 15.500 12 21 12 21z"/><circle cx="12" cy="10.500" r="2"/>'),
+  coords: ico('<path d="M4 9h16M4 15h16M10 3.500 8 20.500M16 3.500l-2 17"/>'),
   locate: ico('<circle cx="12" cy="12" r="6.500"/><circle cx="12" cy="12" r="2"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3"/>'),
 };
 /* Znak Bonsai deníku: kruh s bonsají v misce. Barvy řídí --mark-bg a --mark-fg, na tmavém pásu se obrací. */
@@ -468,7 +469,8 @@ function viewYamadori() {
   const chip = (v, label, n) => `<button class="chipbtn" data-act="find-filter" data-v="${v}" aria-pressed="${yam.status === v}" ${n || v === yam.status ? '' : 'disabled'}>${v ? stIcon(v) : ''}${label} <span class="num">${n}</span></button>`;
   return `<header class="page-head"><div><p class="eyebrow">Terénní zápisník · body vidíte jen vy</p><h1>Yamadori</h1></div>
       <div class="btns"><button class="btn primary" data-act="find-add" ${noDb ? 'disabled' : ''}><span class="plus">+</span> Přidat nález</button>
-        <button class="btn" data-act="find-here" ${noDb ? 'disabled' : ''}>${ICON.locate}Na mé poloze</button></div></header>
+        <button class="btn" data-act="find-here" ${noDb ? 'disabled' : ''}>${ICON.locate}Na mé poloze</button>
+        <button class="btn" data-act="find-coords" ${noDb ? 'disabled' : ''}>${ICON.coords}Zadat souřadnice</button></div></header>
     ${noDb ? '<div class="note-strip warn"><span>Nálezy zatím nejde ukládat: v databázi chybí tabulka. Spusťte jednou v Supabase skript <code>supabase/004_finds.sql</code> a stránku obnovte.</span></div>' : ''}
     <div class="yama">
       <div class="map-col">
@@ -585,6 +587,62 @@ function showMe(lat, lng, acc) {
   yam.map.setView([lat, lng], Math.max(yam.map.getZoom(), 16));
 }
 
+/* Souřadnice vložené textem: 49.5632, 15.9412 · 49,5632 15,9412 · 49.5632N 15.9412E · N 49°33.787' E 15°56.472'
+   · 49°33'47.5"N 15°56'28.3"E · odkazy z Google Map (@49.5,15.9 nebo q=49.5,15.9) a Mapy.com (x=15.9&y=49.5). */
+function parseCoords(input) {
+  let s = String(input || '').trim();
+  if (!s) return null;
+  if (/^https?:/i.test(s)) {
+    const g = s.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/) || s.match(/[?&](?:q|query|ll|destination|center)=(-?\d+(?:\.\d+)?)(?:,|%2C)\s*(-?\d+(?:\.\d+)?)/i);
+    const x = s.match(/[?&]x=(-?\d+(?:\.\d+)?)/), y = s.match(/[?&]y=(-?\d+(?:\.\d+)?)/);
+    if (/[?&]center=/i.test(s) && g) s = g[2] + ', ' + g[1]; // Mapy.com: center=délka,šířka
+    else if (g) s = g[1] + ', ' + g[2];
+    else if (x && y) s = y[1] + ', ' + x[1];
+    else return null;
+  }
+  s = s.toUpperCase().replace(/(\d),(\d)/g, '$1.$2');
+  const tok = s.match(/[NSEW]|-?\d+(?:\.\d+)?/g); if (!tok) return null;
+  const nums = tok.filter(t => !/[NSEW]/.test(t)), letters = tok.filter(t => /[NSEW]/.test(t));
+  let groups = [];
+  if (letters.length === 2) {
+    const prefix = /[NSEW]/.test(tok[0]); let cur = null;
+    for (const t of tok) {
+      if (/[NSEW]/.test(t)) { if (prefix) { cur = { h: t, n: [] }; groups.push(cur); } else { groups.push({ h: t, n: cur || [] }); cur = null; } }
+      else if (prefix) { if (!cur) return null; cur.n.push(t); } else (cur = cur || []).push(t);
+    }
+  } else if (!letters.length && [2, 4, 6].includes(nums.length)) {
+    const k = nums.length / 2; groups = [{ h: '', n: nums.slice(0, k) }, { h: '', n: nums.slice(k) }];
+  } else return null;
+  if (groups.length !== 2 || groups.some(g => !g.n.length || g.n.length > 3)) return null;
+  const val = g => {
+    const [d, m = 0, sec = 0] = g.n.map(Number);
+    if (m < 0 || m >= 60 || sec < 0 || sec >= 60 || (g.n.length > 1 && !Number.isInteger(Math.abs(d)))) return NaN;
+    const v = Math.abs(d) + m / 60 + sec / 3600;
+    return (String(g.n[0]).startsWith('-') || g.h === 'S' || g.h === 'W') ? -v : v;
+  };
+  let [a, b] = groups;
+  if (a.h && b.h) { if ('EW'.includes(a.h) && 'NS'.includes(b.h)) [a, b] = [b, a]; else if (!('NS'.includes(a.h) && 'EW'.includes(b.h))) return null; }
+  const lat = val(a), lng = val(b);
+  if (!(lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180)) return null;
+  return { lat: +lat.toFixed(6), lng: +lng.toFixed(6) };
+}
+function coordsDialog() {
+  openDialog(`<form class="dlg" novalidate>${head('Zadat souřadnice')}
+    <p class="help">Vložte souřadnice z GPS, z Mapy.com nebo Google Map. Funguje desetinný zápis i stupně, minuty a vteřiny, případně celý odkaz z Google Map.</p>
+    ${F('cd-text', 'Souřadnice', '<input type="text" id="cd-text" autocomplete="off" spellcheck="false" placeholder="např. 49.5632N, 15.9412E">')}
+    <p class="cd-prev" id="cd-prev" aria-live="polite"></p>
+    <ul class="cd-ex"><li>49.5632, 15.9412</li><li>49.5632N, 15.9412E</li><li>N 49°33.792' E 15°56.472'</li><li>49°33'47.5"N 15°56'28.3"E</li></ul>
+    <div class="dlg-foot"><button type="button" class="btn quiet" data-act="close">Zrušit</button><button class="btn primary">Pokračovat k nálezu</button></div></form>`, {
+    onSubmit() {
+      const c = parseCoords($('#cd-text').value);
+      if (!c) return fail('cd-text', $('#cd-text').value.trim() ? 'Tento zápis neumím přečíst. Zkuste tvar 49.5632, 15.9412 (šířka, délka).' : 'Vložte souřadnice nálezu.');
+      closeDialog();
+      if (yam.map) yam.map.setView([c.lat, c.lng], Math.max(yam.map.getZoom(), 15));
+      findDialog(null, c);
+    },
+  });
+  $('#cd-text').focus();
+}
 function findDialog(f, at) {
   const v = f || { name: '', species: '', status: 'seen', date: iso(today()), trunk: '', permission: '', pickup: '', notes: '', lat: at.lat, lng: at.lng };
   const tx = (id, label, val, extra = '') => F('fd-' + id, label, `<input type="text" id="fd-${id}" maxlength="80" value="${esc(val)}" autocomplete="off" ${extra}>`);
@@ -928,6 +986,7 @@ const actions = {
   'pick-photos': () => $('#photo-input').click(),
   'find-add': () => { if (!yam.map) return toast('Mapa není načtená. Zkontrolujte připojení a stránku obnovte.', true); closeDialog(); setMode(yam.mode === 'add' ? '' : 'add'); },
   'find-mode-off': () => setMode(''),
+  'find-coords': () => { setMode(''); coordsDialog(); },
   'find-here': el => {
     if (!navigator.geolocation) return toast('Tento prohlížeč neumí zjistit polohu. Přidejte nález klepnutím do mapy.', true);
     setMode(''); el.disabled = true; toast('Zjišťuji polohu…');
@@ -1050,7 +1109,14 @@ document.addEventListener('change', e => {
 });
 document.addEventListener('input', e => {
   clearErr(e.target);
+  if (e.target.id === 'cd-text') { const c = parseCoords(e.target.value), el = $('#cd-prev');
+    el.textContent = !e.target.value.trim() ? '' : c ? '→ ' + coordText(c) : 'Zatím nerozpoznáno…'; el.classList.toggle('ok', !!c); }
   if (e.target.dataset.input === 'filter-q') { filter.q = e.target.value; $('#cards').innerHTML = catalogHtml(); }
+});
+document.addEventListener('paste', e => {
+  if (e.target.id !== 'fd-lat' && e.target.id !== 'fd-lng') return;
+  const c = parseCoords((e.clipboardData || window.clipboardData).getData('text'));
+  if (c && /[\s,;NSEW°]/i.test((e.clipboardData || window.clipboardData).getData('text').trim())) { e.preventDefault(); $('#fd-lat').value = c.lat; $('#fd-lng').value = c.lng; clearErr($('#fd-lat')); clearErr($('#fd-lng')); toast('Souřadnice doplněny'); }
 });
 document.addEventListener('submit', e => { e.preventDefault(); if (e.target.id === 'gate-form') return gateSubmit(); const d = dlg(); if (d.contains(e.target) && d._submit) d._submit(); });
 document.addEventListener('keydown', e => {
